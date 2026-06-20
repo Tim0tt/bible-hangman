@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bible Hangman - Edisi Pemuda Advent</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Montserrat:wght@500;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Montserrat', sans-serif;
+    }
+    .font-header {
+      font-family: 'Cinzel', serif;
+    }
+    
+    /* Animasi Api Lilin */
+    @keyframes flicker {
+      0%, 100% {
+        transform: scale(1) rotate(-1deg);
+        filter: brightness(1.1) drop-shadow(0 0 15px rgba(245, 158, 11, 0.9));
+      }
+      50% {
+        transform: scale(1.15) rotate(1.5deg);
+        filter: brightness(1.3) drop-shadow(0 0 30px rgba(251, 191, 36, 1));
+      }
+    }
+    .animate-flicker {
+      animation: flicker 0.18s ease-in-out infinite alternate;
+    }
+
+    /* Animasi Balik Huruf */
+    .reveal-flip {
+      animation: flipIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.15) forwards;
+    }
+    @keyframes flipIn {
+      0% {
+        transform: rotateX(90deg);
+        opacity: 0;
+      }
+      100% {
+        transform: rotateX(0deg);
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-slate-100 h-screen w-screen overflow-hidden select-none">
+
+  <div id="app" class="h-full w-full flex flex-row" v-cloak>
+    
+    <aside class="w-[35%] bg-slate-800/95 border-r border-indigo-900/60 p-6 flex flex-col justify-between h-full shadow-2xl z-10">
+      
+      <div class="text-center">
+        <h1 class="font-header text-amber-400 text-3xl font-black tracking-wider drop-shadow-[0_2px_8px_rgba(245,158,11,0.3)]">
+          BIBLE HANGMAN
+        </h1>
+        <p class="text-[11px] tracking-[0.2em] text-indigo-300 mt-1 uppercase font-extrabold">
+          REVERSE MENORAH EDITION
+        </p>
+        
+        <div class="mt-4 bg-slate-900/90 border-2 border-amber-400/50 rounded-xl py-3 px-4 shadow-md">
+          <p class="text-[10px] text-amber-400 font-extrabold uppercase tracking-widest">KATEGORI SEKARANG</p>
+          <p class="text-xl font-black text-white uppercase mt-1 tracking-wide">
+            {{ displayCategoryName }}
+          </p>
+          <div class="text-xs text-indigo-300 mt-1 font-semibold">
+            Soal Ke-{{ currentIndex + 1 }} dari {{ currentSessionQuestions.length }}
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-center justify-center my-3 py-4 bg-slate-900/60 rounded-2xl border border-indigo-950">
+        <div class="flex items-end justify-center h-44 w-80 relative pb-1">
+          
+          <div v-for="(height, index) in candleConfigs" :key="index" 
+               class="flex flex-col items-center w-8 mx-1 relative transition-all duration-300" 
+               :style="{ height: height + 'px' }">
+            
+            <div v-if="isFlameLit(index)" class="absolute -top-7 flex flex-col items-center z-20">
+              <div class="w-5 h-8 bg-gradient-to-t from-orange-600 via-amber-500 to-yellow-200 rounded-full animate-flicker"></div>
+            </div>
+            
+            <div v-else class="absolute -top-3 w-0.5 h-3 bg-slate-600 rounded-t-full"></div>
+            
+            <div class="w-6 h-2.5 bg-gradient-to-r from-amber-500 to-amber-300 rounded-t-sm shadow-sm"></div>
+            
+            <div class="w-2 flex-1 bg-gradient-to-b from-amber-400 via-amber-500 to-amber-600 rounded-b-sm"></div>
+          </div>
+
+        </div>
+        
+        <div class="w-72 h-3.5 bg-gradient-to-r from-amber-600 via-amber-300 to-amber-600 rounded-md shadow-md"></div>
+        <div class="w-44 h-2 bg-gradient-to-r from-amber-700 via-amber-400 to-amber-700 rounded-b-md"></div>
+      </div>
+
+      <div class="mb-4">
+        <p class="text-center text-[10px] text-indigo-300 tracking-widest uppercase font-black mb-2">Papan Huruf</p>
+        <div class="grid grid-cols-7 gap-1.5 text-center font-bold text-xs">
+          <div v-for="letter in alphabet" :key="letter"
+               :class="getLetterIndicatorClass(letter)">
+            {{ letter }}
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <main class="w-[65%] flex flex-col justify-between h-full p-8 relative">
+      
+      <div class="flex-1 flex items-center justify-center py-4 min-h-0">
+        <div class="flex flex-wrap justify-center gap-x-6 gap-y-5 w-full max-w-5xl mx-auto px-4">
+          
+          <div v-for="(word, wIndex) in targetWords" :key="wIndex" 
+               class="flex flex-row gap-1 flex-nowrap items-center">
+            
+            <div v-for="(char, cIndex) in word" :key="cIndex" class="flex items-center justify-center">
+              
+              <div v-if="isLetter(char)" 
+                   :class="[boxSizeClass, 'font-black uppercase flex items-center justify-center border-b-4 border-amber-400 text-white select-none bg-slate-900/60 rounded-t transition-all duration-300 shadow-inner']">
+                <span v-if="isRevealed(char) || forceWinState" class="reveal-flip text-amber-300">{{ char }}</span>
+                <span v-else class="text-transparent">&nbsp;</span>
+              </div>
+              
+              <div v-else class="text-amber-400 font-black text-4xl px-1 self-end">
+                {{ char }}
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="w-full mb-2 px-1">
+        <div class="flex justify-between items-center text-xs font-bold mb-1">
+          <span class="text-indigo-300 tracking-wider">SISA WAKTU BERPIKIR</span>
+          <span :class="['font-mono text-lg', timeLeft <= 10 ? 'text-rose-500 animate-pulse' : 'text-amber-400']">
+            {{ formatTimeDisplay }}
+          </span>
+        </div>
+        <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden border border-indigo-950 shadow-inner">
+          <div :class="['h-full transition-all duration-1000 ease-linear rounded-full', timeLeft <= 10 ? 'bg-gradient-to-r from-rose-600 to-red-500 shadow-[0_0_10px_#ef4444]' : 'bg-gradient-to-r from-amber-500 to-yellow-400']"
+               :style="{ width: (timeLeft / maxTimeForSession) * 100 + '%' }"></div>
+        </div>
+      </div>
+
+      <div class="border-t-2 border-indigo-900/60 my-1"></div>
+
+      <div class="mb-4">
+        <div class="bg-slate-800/90 border-2 border-indigo-500/30 p-4 rounded-xl shadow-xl flex flex-col justify-center items-center min-h-[90px] transition-all duration-300">
+          
+          <div v-if="!showClue" class="text-center py-1 flex flex-col items-center space-y-2">
+            <p class="text-xs text-indigo-200 font-semibold">Butuh bantuan petunjuk untuk peserta?</p>
+            <div class="flex space-x-3">
+              <button @click="toggleClue" 
+                      class="bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 border border-slate-500 text-white font-extrabold px-5 py-2 rounded-lg shadow-md transform active:scale-95 transition-all text-xs tracking-wider uppercase">
+                Tampilkan Petunjuk (Spasi)
+              </button>
+              <button @click="triggerInstantWin"
+                      class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black px-5 py-2 rounded-lg shadow-md transform active:scale-95 transition-all text-xs tracking-wider uppercase border border-amber-400 animate-pulse">
+                ⚡ Jawab Instan (Benar)
+              </button>
+            </div>
+          </div>
+
+          <div v-else class="w-full relative px-4">
+            <div class="flex justify-between items-center mb-1">
+              <div class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <p class="text-[10px] font-black text-amber-400 uppercase tracking-widest">Petunjuk Aktif</p>
+              </div>
+              <div class="flex space-x-4 items-center">
+                <button @click="triggerInstantWin" class="text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 px-2.5 py-0.5 rounded font-black tracking-wide uppercase transition-colors">
+                  ⚡ Jawab Instan
+                </button>
+                <button @click="toggleClue" class="text-[11px] text-indigo-300 hover:text-amber-400 underline font-semibold transition-colors">
+                  Sembunyikan
+                </button>
+              </div>
+            </div>
+            <h2 class="text-lg text-white font-extrabold tracking-wide leading-relaxed">
+              "{{ currentQuestion.clue }}"
+            </h2>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-6">
+        <div class="bg-gradient-to-r from-slate-900 to-indigo-950 border-2 border-indigo-900/80 rounded-2xl p-4 flex justify-between items-center shadow-2xl">
+          <div class="flex flex-col space-y-2">
+            <p class="text-sm font-black text-white tracking-wider">TIM A</p>
+            <div class="flex space-x-1.5">
+              <button @click="adjustScore('A', -50)" class="bg-rose-950/80 hover:bg-rose-900 border border-rose-700 text-rose-300 text-[10px] font-black px-2.5 py-1 rounded shadow-sm transition-all active:scale-95">-50</button>
+              <button @click="adjustScore('A', 100)" class="bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-[10px] font-black px-2.5 py-1 rounded shadow-sm transition-all active:scale-95">+100</button>
+            </div>
+          </div>
+          <div class="text-5xl font-black text-emerald-400 font-mono tracking-wider bg-slate-950 px-5 py-2.5 rounded-xl border border-emerald-900/60">
+            {{ formatScore(scores.A) }}
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-r from-slate-900 to-indigo-950 border-2 border-indigo-900/80 rounded-2xl p-4 flex justify-between items-center shadow-2xl">
+          <div class="flex flex-col space-y-2">
+            <p class="text-sm font-black text-white tracking-wider">TIM B</p>
+            <div class="flex space-x-1.5">
+              <button @click="adjustScore('B', -50)" class="bg-rose-950/80 hover:bg-rose-900 border border-rose-700 text-rose-300 text-[10px] font-black px-2.5 py-1 rounded shadow-sm transition-all active:scale-95">-50</button>
+              <button @click="adjustScore('B', 100)" class="bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-[10px] font-black px-2.5 py-1 rounded shadow-sm transition-all active:scale-95">+100</button>
+            </div>
+          </div>
+          <div class="text-5xl font-black text-cyan-400 font-mono tracking-wider bg-slate-950 px-5 py-2.5 rounded-xl border border-cyan-900/60">
+            {{ formatScore(scores.B) }}
+          </div>
+        </div>
+      </div>
+
+      <div v-if="isLose" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center z-50 p-8 text-center transition-all duration-300">
+        <div class="border-2 border-red-500/40 bg-slate-900 p-10 rounded-3xl max-w-2xl shadow-2xl w-full">
+          <p class="text-red-400 font-black tracking-[0.3em] uppercase text-xs mb-3">
+            {{ timeLeft === 0 ? 'WAKTU BERPIKIR HABIS' : 'BATAS KESALAHAN TERCAPAI' }}
+          </p>
+          <h2 class="font-header text-red-500 text-5xl font-black mb-4 drop-shadow-[0_2px_15px_rgba(239,68,68,0.4)]">
+            PELITA PADAM!
+          </h2>
+          <p class="text-slate-300 text-sm mb-6">Sesi menebak dihentikan. Jawaban yang benar adalah:</p>
+          
+          <div class="bg-slate-950 border-2 border-amber-500/40 p-5 rounded-2xl text-amber-300 text-2xl font-black tracking-wide mb-8 shadow-inner">
+            {{ currentQuestion.target }}
+          </div>
+          
+          <p class="text-xs text-slate-400 animate-pulse font-mono font-semibold bg-slate-950 py-3 px-6 rounded-xl border border-slate-800 inline-block">
+            [ Tekan ENTER Untuk Masuk Ke Soal Selanjutnya ]
+          </p>
+        </div>
+      </div>
+
+      <div v-if="isWin && !isIntermission" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center z-50 p-8 text-center transition-all duration-300">
+        <div class="border-2 border-emerald-500/40 bg-slate-900 p-10 rounded-3xl max-w-2xl shadow-2xl w-full">
+          <p class="text-emerald-400 font-black tracking-[0.3em] uppercase text-xs mb-3">SELAMAT!</p>
+          <h2 class="font-header text-emerald-400 text-5xl font-black mb-4 drop-shadow-[0_2px_15px_rgba(16,185,129,0.4)]">
+            PELITA TETAP MENYALA!
+          </h2>
+          <p class="text-slate-300 text-sm mb-6">Tim berhasil menebak seluruh karakter dengan benar:</p>
+          
+          <div class="bg-slate-950 border-2 border-emerald-500/40 p-5 rounded-2xl text-emerald-400 text-2xl font-black tracking-wide mb-8 shadow-inner">
+            {{ currentQuestion.target }}
+          </div>
+          
+          <p class="text-xs text-slate-400 animate-pulse font-mono font-semibold bg-slate-950 py-3 px-6 rounded-xl border border-slate-800 inline-block">
+            [ Tekan ENTER Untuk Masuk Ke Soal Selanjutnya ]
+          </p>
+        </div>
+      </div>
+
+      <!-- OVERLAY: INTERMISSION BREAK Antar Sesi (Teks Instruksi Baru) -->
+      <div v-if="isIntermission" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center z-50 p-8 text-center transition-all duration-300">
+        <div class="border-2 border-amber-500/50 bg-gradient-to-b from-slate-900 to-indigo-950 p-12 rounded-3xl max-w-3xl shadow-[0_0_50px_rgba(245,158,11,0.15)] w-full">
+          <span class="text-xs text-indigo-300 tracking-widest font-bold uppercase block mb-1">Sesi Sebelumnya Selesai</span>
+          <h2 class="font-header text-white text-5xl font-black mb-3 tracking-wide">
+            SESI SELANJUTNYA:<br>
+            <span class="text-amber-400 drop-shadow-[0_2px_10px_rgba(245,158,11,0.4)]">{{ nextSessionName }}</span>
+          </h2>
+          <p class="text-emerald-400 font-bold tracking-widest text-lg uppercase mb-8 animate-pulse font-mono">
+            {{ nextSessionInstruction }}
+          </p>
+          <button @click="startNextSession"
+                  class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black px-8 py-3.5 rounded-xl shadow-lg transform active:scale-95 transition-all text-xs tracking-widest uppercase border border-amber-400">
+            [ Tekan ENTER Untuk Memulai ]
+          </button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <script>
+    const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+
+    const gameData = {
+      session1: [
+        { target: "YUSUF", clue: "Aku dijual oleh saudara-saudaraku, tetapi akhirnya menjadi penguasa di Mesir." },
+        { target: "MEFIBOSET", clue: "Aku anak Yonatan yang dipelihara Raja Daud meskipun lumpuh pada kedua kakiku." },
+        { target: "BARTIMEUS", clue: "Aku seorang buta yang berseru kepada Yesus dan akhirnya disembuhkan." },
+        { target: "ELIMELEKH", clue: "Aku suami Naomi yang meninggalkan Betlehem menuju Moab karena kelaparan." },
+        { target: "EPAFRODITUS", clue: "Aku rekan pelayanan Paulus yang hampir mati karena pekerjaan Tuhan." },
+        { target: "ZERUBABEL", clue: "Aku memimpin sebagian bangsa Israel kembali dari pembuangan Babel." },
+        { target: "AKHAN", clue: "Karena dosaku mengambil barang yang dikhususkan bagi Tuhan, Israel kalah dalam pertempuran." },
+        { target: "MIKHA", clue: "Aku nabi yang berani menyampaikan kebenaran meskipun tidak disukai Raja Ahab." },
+        { target: "ONESIMUS", clue: "Aku seorang budak yang kemudian menjadi saudara seiman Paulus." },
+        { target: "GAMALIEL", clue: "Aku seorang ahli Taurat yang memberikan nasihat bijaksana mengenai para rasul." },
+        { target: "YEFTA", clue: "Aku seorang hakim Israel yang membuat nazar yang terkenal dalam Alkitab." },
+        { target: "ABIMELEKH", clue: "Aku membunuh banyak saudaraku agar dapat menjadi raja." },
+        { target: "NAAMAN", clue: "Aku seorang panglima yang disembuhkan dari penyakit kusta setelah mandi di Sungai Yordan." },
+        { target: "BARAK", clue: "Aku memimpin pasukan Israel bersama Debora melawan Sisera." },
+        { target: "ORPA", clue: "Aku menantu Naomi yang memilih kembali kepada bangsaku, berbeda dengan Rut." },
+        { target: "DEBORA", clue: "Aku seorang nabiah dan hakim perempuan yang memimpin Israel meraih kemenangan bersama Barak." }
+      ],
+      session2: [
+        { target: "PERCAYALAH KEPADA TUHAN DENGAN SEGENAP HATIMU, DAN JANGANLAH BERSANDAR PADA PENGERTIANMU SENDIRI.", clue: "Amsal 3:5" },
+        { target: "DAN HUKUM YANG KEDUA, YANG SAMA DENGAN ITU, IALAH: KASIHILAH SESAMAMU MANUSIA SEPERTI DIRIMU SENDIRI.", clue: "Matius 22:39" },
+        { target: "BERBAHAGIALAH ORANG YANG MEMBAWA DAMAI, KARENA MEREKA AKAN DISEBUT ANAK-ANAK ALLAH.", clue: "Matius 5:9" },
+        { target: "TETAPI HENDAKLAH KAMU MENJADI PELAKU FIRMAN DAN BUKAN HANYA PENDENGAR SAJA; SEBAB JIKA TIDAK DEMIKIAN KAMU MENIPU DIRI SENDIRI.", clue: "Yakobus 1:22" },
+        { target: "TETAPI CARILAH DAHULU KERAJAAN ALLAH DAN KEBENARANNYA, MAKA SEMUANYA ITU AKAN DITAMBAHKAN KEPADAMU.", clue: "Matius 6:33" },
+        { target: "KASIH ITU SABAR; KASIH ITU MURAH HATI; IA TIDAK CEMBURU. IA TIDAK MEMEGAHKAN DIRI DAN TIDAK SOMBONG.", clue: "1 Korintus 13:4" },
+        { target: "TUHAN ADALAH GEMBALAKU, TAKKAN KEKURANGAN AKU.", clue: "Mazmur 23:1" },
+        { target: "AKHIRNYA, HENDAKLAH KAMU KUAT DI DALAM TUHAN, DI DALAM KEKUATAN KUASA-NYA.", clue: "Efesus 6:10" },
+        { target: "SEGALA PERKARA DAPAT KUTANGGUNG DI DALAM DIA YANG MEMBERI KEKUATAN KEPADAKU.", clue: "Filipi 4:13" },
+        { target: "FIRMAN-MU ITU PELITA BAGI KAKIKU DAN TERANG BAGI JALANKU.", clue: "Mazmur 119:105" },
+        { target: "BERSUKACITALAH SENANTIASA. TETAPLAH BERDOA.", clue: "1 Tesalonika 5:16-17" },
+        { target: "MAKA MENANGISLAH YESUS.", clue: "Yohanes 11:35" },
+        { target: "MENGUCAP SYUKURLAH DALAM SEGALA HAL, SEBAB ITULAH YANG DIKEHENDAKI ALLAH DI DALAM KRISTUS YESUS BAGI KAMU.", clue: "1 Tesalonika 5:18" },
+        { target: "HATI YANG GEMBIRA ADALAH OBAT YANG MANJUR, TETAPI SEMANGAT YANG PATAH MENGERINGKAN TULANG.", clue: "Amsal 17:22" },
+        { target: "WAKTU AKU TAKUT, AKU INI PERCAYA KEPADA-MU.", clue: "Mazmur 56:4" },
+        { target: "KARENA BEGITU BESAR KASIH ALLAH AKAN DUNIA INI, SEHINGGA IA TELAH MENGARUNIAKAN ANAK-NYA YANG TUNGGAL, SUPAYA SETIANG ORANG YANG PERCAYA KEPADA-NYA TIDAK BINASA, MELAINKAN BEROLEH HIDUP YANG KEKAL.", clue: "Yohanes 3:16" }
+      ],
+      session3: [
+        { target: "DILINDUNGNYA AKU DI CELAH BATU", clue: "Lagu Sion No. 230 - Ajaiblah Yesus Jurus'lamatku" },
+        { target: "DAN LIHATLAH KASIH TUHAN PADAMU", clue: "Lagu Sion No. 292 - Bila Laut Kehidupanmu Berg'lombang" },
+        { target: "MAUKAH ENGKAU BEBAS DARI DOSA?", clue: "Lagu Sion No. 222 - Kuasa Dalam Darah-Nya" },
+        { target: "SINAR KEMULIAAN TURUN DARI SURGA", clue: "Lagu Sion No. 347 - Ingat Hari Sabat" },
+        { target: "KESUKAAN BAGI DUNIA!", clue: "Lagu Sion No. 114 - Kesukaan Bagi Dunia" },
+        { target: "BILA KU LETIH DAN MURUNG, AKU TAU YESUS LINDUNG AKU!", clue: "Lagu Sion No. 144 - Adakah Yesus Lindung Aku" }
+      ]
+    };
+
+    createApp({
+      setup() {
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+        const session = ref(1); 
+        const currentIndex = ref(0); 
+        const guessedLetters = ref([]);
+        const wrongGuesses = ref(0); 
+        const showClue = ref(false); 
+        const timeLeft = ref(60); 
+        const forceWinState = ref(false); 
+        const isIntermission = ref(false); 
+        let timerInterval = null;
+
+        // State skor tim
+        const scores = ref({ A: 0, B: 0 });
+
+        // Tinggi lilin untuk membentuk struktur Kaki Dian lengkung
+        const candleConfigs = [100, 120, 140, 165, 140, 120, 100];
+
+        // Urutan pemadaman simetris dari luar ke dalam
+        const extinguishOrder = [6, 0, 5, 1, 4, 2, 3];
+
+        const currentSessionQuestions = computed(() => {
+          if (session.value === 1) return gameData.session1;
+          if (session.value === 2) return gameData.session2;
+          return gameData.session3;
+        });
+
+        // Deteksi batas waktu maksimal berdasarkan Sesi berjalan
+        const maxTimeForSession = computed(() => {
+          if (session.value === 1) return 60; // Sesi 1: 1 menit
+          return 90; // Sesi 2 & Sesi 3: 1 menit 30 detik
+        });
+
+        const currentQuestion = computed(() => {
+          return currentSessionQuestions.value[currentIndex.value] || { target: "", clue: "" };
+        });
+
+        const currentTargetPhrase = computed(() => {
+          return currentQuestion.value.target.toUpperCase();
+        });
+
+        const boxSizeClass = computed(() => {
+          const length = currentTargetPhrase.value.length;
+          if (length > 100) return 'w-5 h-7 text-xs md:text-sm';
+          if (length > 50) return 'w-7 h-10 text-lg md:text-xl';
+          if (length > 30) return 'w-9 h-12 text-2xl';
+          return 'w-11 h-14 text-3xl';
+        });
+
+        const targetWords = computed(() => {
+          const phrase = currentTargetPhrase.value;
+          return phrase.trim().split(/\s+/).map(word => word.split(""));
+        });
+
+        const currentLettersOnly = computed(() => {
+          const letters = new Set();
+          for (let char of currentTargetPhrase.value) {
+            if (isLetter(char)) {
+              letters.add(char);
+            }
+          }
+          return Array.from(letters);
+        });
+
+        const isWin = computed(() => {
+          if (forceWinState.value) return true;
+          if (currentLettersOnly.value.length === 0) return false;
+          return currentLettersOnly.value.every(letter => guessedLetters.value.includes(letter)) && wrongGuesses.value < 7 && timeLeft.value > 0;
+        });
+
+        const isLose = computed(() => {
+          if (forceWinState.value) return false;
+          return wrongGuesses.value >= 7 || timeLeft.value === 0;
+        });
+
+        const displayCategoryName = computed(() => {
+          if (session.value === 1) return "TOKOH ALKITAB";
+          if (session.value === 2) return "AYAT ALKITAB";
+          return "LAGU SION";
+        });
+
+        const nextSessionName = computed(() => {
+          if (session.value === 1) return "SESI 2 - AYAT ALKITAB";
+          if (session.value === 2) return "SESI 3 - LAGU SION";
+          return "SELESAI";
+        });
+
+        // Konten instruksi pada intermission screen
+        const nextSessionInstruction = computed(() => {
+          if (session.value === 1) return "» CARI DAN BACAKAN KE DEPAN! «";
+          if (session.value === 2) return "» CARI DAN NYANYIKAN! «";
+          return "";
+        });
+
+        // Mengubah format display detik ke MM:SS (Contoh: 90 detik menjadi 01:30)
+        const formatTimeDisplay = computed(() => {
+          const minutes = Math.floor(timeLeft.value / 60);
+          const seconds = timeLeft.value % 60;
+          return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        });
+
+        function startTimer() {
+          clearInterval(timerInterval);
+          timeLeft.value = maxTimeForSession.value; // Set dinamis berdasarkan sesi berjalan
+          timerInterval = setInterval(() => {
+            if (isWin.value || isLose.value || isIntermission.value) {
+              clearInterval(timerInterval);
+              return;
+            }
+            if (timeLeft.value > 0) {
+              timeLeft.value--;
+            } else {
+              clearInterval(timerInterval);
+            }
+          }, 1000);
+        }
+
+        function isLetter(char) {
+          return /^[A-Z]$/i.test(char);
+        }
+
+        function isRevealed(char) {
+          if (!isLetter(char)) return true;
+          return guessedLetters.value.includes(char.toUpperCase());
+        }
+
+        function isFlameLit(index) {
+          if (isLose.value) return false;
+          const activeDeadCount = wrongGuesses.value;
+          const deadBranches = extinguishOrder.slice(0, activeDeadCount);
+          return !deadBranches.includes(index);
+        }
+
+        function formatScore(score) {
+          return String(score).padStart(4, '0');
+        }
+
+        function toggleClue() {
+          showClue.value = !showClue.value;
+        }
+
+        function adjustScore(team, val) {
+          scores.value[team] = Math.max(0, scores.value[team] + val);
+        }
+
+        function triggerInstantWin() {
+          forceWinState.value = true;
+          clearInterval(timerInterval);
+        }
+
+        function handleEnterAction() {
+          if (isIntermission.value) {
+            startNextSession();
+            return;
+          }
+
+          if (isWin.value || isLose.value) {
+            const isLastQuestion = (currentIndex.value === currentSessionQuestions.value.length - 1);
+            
+            if (isLastQuestion && session.value < 3) {
+              clearInterval(timerInterval);
+              isIntermission.value = true;
+            } else {
+              nextQuestion();
+            }
+          }
+        }
+
+        function startNextSession() {
+          isIntermission.value = false;
+          session.value = session.value + 1;
+          currentIndex.value = 0;
+          resetBoard();
+        }
+
+        function nextQuestion() {
+          currentIndex.value = (currentIndex.value + 1) % currentSessionQuestions.value.length;
+          resetBoard();
+        }
+
+        function switchSession(sessionNum) {
+          isIntermission.value = false;
+          session.value = sessionNum;
+          currentIndex.value = 0;
+          resetBoard();
+        }
+
+        function resetBoard() {
+          guessedLetters.value = [];
+          wrongGuesses.value = 0;
+          showClue.value = false;
+          forceWinState.value = false;
+          startTimer();
+        }
+
+        function getLetterIndicatorClass(letter) {
+          const parsed = letter.toUpperCase();
+          const hasGuessed = guessedLetters.value.includes(parsed);
+
+          if (!hasGuessed) {
+            return 'bg-slate-700/80 border border-slate-600 text-white py-1.5 rounded transition-all hover:border-amber-400';
+          }
+          const isCorrect = currentTargetPhrase.value.includes(parsed);
+          if (isCorrect) {
+            return 'bg-emerald-600 border border-emerald-400 text-white font-black py-1.5 rounded shadow-[0_0_12px_rgba(16,185,129,0.3)]';
+          } else {
+            return 'bg-rose-950/60 border border-rose-900 text-rose-400/50 line-through font-normal py-1.5 rounded';
+          }
+        }
+
+        function handleKeyDown(e) {
+          const key = e.key;
+
+          if (key === 'ArrowUp') {
+            e.preventDefault();
+            adjustScore('A', 100);
+          } else if (key === 'ArrowDown') {
+            e.preventDefault();
+            adjustScore('A', -50); 
+          } 
+          else if (key === 'ArrowRight') {
+            e.preventDefault();
+            adjustScore('B', 100);
+          } else if (key === 'ArrowLeft') {
+            e.preventDefault();
+            adjustScore('B', -50); 
+          }
+
+          else if (key === ' ' || key === 'Spacebar') {
+            e.preventDefault();
+            if (!isIntermission.value) toggleClue();
+          }
+
+          else if (key === '1') {
+            e.preventDefault();
+            switchSession(1);
+          } else if (key === '2') {
+            e.preventDefault();
+            switchSession(2);
+          } else if (key === '3') {
+            e.preventDefault();
+            switchSession(3);
+          }
+
+          else if (key === 'Enter') {
+            e.preventDefault();
+            handleEnterAction();
+          }
+
+          else if (/^[a-zA-Z]$/.test(key)) {
+            if (isWin.value || isLose.value || isIntermission.value) return;
+
+            const letter = key.toUpperCase();
+            if (guessedLetters.value.includes(letter)) return;
+
+            guessedLetters.value.push(letter);
+
+            if (!currentTargetPhrase.value.includes(letter)) {
+              if (wrongGuesses.value < 7) {
+                wrongGuesses.value++;
+              }
+            }
+          }
+        }
+
+        onMounted(() => {
+          window.addEventListener('keydown', handleKeyDown);
+          startTimer();
+        });
+
+        onUnmounted(() => {
+          window.removeEventListener('keydown', handleKeyDown);
+          clearInterval(timerInterval);
+        });
+
+        return {
+          alphabet,
+          session,
+          currentIndex,
+          guessedLetters,
+          wrongGuesses,
+          scores,
+          candleConfigs,
+          currentSessionQuestions,
+          currentQuestion,
+          currentTargetPhrase,
+          targetWords,
+          isWin,
+          isLose,
+          displayCategoryName,
+          boxSizeClass,
+          showClue,
+          timeLeft,
+          maxTimeForSession,
+          formatTimeDisplay,
+          forceWinState,
+          isIntermission,
+          nextSessionName,
+          nextSessionInstruction,
+          isLetter,
+          isRevealed,
+          isFlameLit,
+          formatScore,
+          toggleClue,
+          adjustScore,
+          triggerInstantWin,
+          startNextSession,
+          getLetterIndicatorClass,
+          switchSession
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
